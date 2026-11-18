@@ -1234,11 +1234,11 @@ async function watchReply($: EngineInterface, r: { answer: string; toolUses: rea
 }
 
 // 回合結束時最後的回答不是目標語言：擋下停止請它重寫（每回合最多一次，絕不丟例外）
-async function rewriteReason($: EngineInterface, e: { stop_hook_active?: boolean; last_assistant_message?: string }) {
+async function rewriteReason($: EngineInterface, e: { last_assistant_message?: string }) {
   try {
     if (cfg.replyLanguage === 'off') return undefined
     const target = await replyTarget($)
-    return target ? stopRewrite(rt.reply, e.last_assistant_message, e.stop_hook_active === true, target) : undefined
+    return target ? stopRewrite(rt.reply, e.last_assistant_message, target) : undefined
   } catch {
     return undefined
   }
@@ -1247,10 +1247,10 @@ async function rewriteReason($: EngineInterface, e: { stop_hook_active?: boolean
 // 回合結束時說完成了，但這一輪改檔之後沒有跑任何測試或檢查：回傳要擋下停止的理由（每回合最多一次）。
 // 紀錄用完就清；擋下的那次保留 reminded，之後同一回合的停止不再擋。使用者中斷的回合 Stop 不會觸發，
 // 紀錄由 turn.complete（isAborted）與下一則人類訊息清掉
-function doneReason(e: { stop_hook_active?: boolean; last_assistant_message?: string }): string | undefined {
+function doneReason(e: { last_assistant_message?: string }): string | undefined {
   try {
     if (cfg.doneCheck) {
-      const reason = doneCheck(rt.work, e.last_assistant_message, e.stop_hook_active === true)
+      const reason = doneCheck(rt.work, e.last_assistant_message)
       if (reason) return reason
     }
   } catch {}
@@ -1434,6 +1434,7 @@ export const register: Register = on => {
     const isHuman = e.origin.kind === 'composer' || e.origin.kind === 'bridge'
     if (!isHuman) return next(e)
     rt.activity += 1
+    rt.reply.rewrote = false
     await initLang($)
     try { await reloadConfig($) } catch {}
     const isSlash = e.text.trimStart().startsWith('/')

@@ -172,19 +172,21 @@ export function rewriteText(target: ReplyLang): string {
   }
 }
 
-// 回合結束（Stop）時：最後的回答不是目標語言就回傳要擋下的理由。stop_hook_active（已經擋過一次）不再擋，
-// 免得重寫後仍判斷不符時一直循環；擋下時清掉要跟著下一則訊息的提醒，重寫就是這次的提醒
-export function stopRewrite(state: ReplyState, message: string | undefined, stopHookActive: boolean, target: ReplyLang): string | undefined {
-  if (stopHookActive || !message || judge(message, target) !== 'off') return undefined
+// 回合結束（Stop）時：最後的回答不是目標語言就回傳要擋下的理由。每回合最多擋一次（rewrote，下一則人類訊息清掉），
+// 免得重寫後仍判斷不符時一直循環。不看 stop_hook_active：別的 Stop hook 先擋下時，接著那次停止就帶著它，
+// 看它的話整回合都沒人檢查（2026-11-05～11-18 漏了 4 次）。擋下時清掉要跟著下一則訊息的提醒，重寫就是這次的提醒
+export function stopRewrite(state: ReplyState, message: string | undefined, target: ReplyLang): string | undefined {
+  if (state.rewrote || !message || judge(message, target) !== 'off') return undefined
   clearNext(state)
   state.nudged = true
+  state.rewrote = true
   return rewriteText(target)
 }
 
-// 提醒的進度：nudged＝這一段（連續不是目標語言的回覆）已經提醒過；
+// 提醒的進度：nudged＝這一段（連續不是目標語言的回覆）已經提醒過；rewrote＝這一回合已經在 Stop 擋過一次；
 // pending＝等主對話下一個工具結果帶出去；next＝等使用者的下一則訊息帶出去
-export type ReplyState = { nudged: boolean; pending: string | undefined; next: string | undefined }
-export const freshReply = (): ReplyState => ({ nudged: false, pending: undefined, next: undefined })
+export type ReplyState = { nudged: boolean; rewrote: boolean; pending: string | undefined; next: string | undefined }
+export const freshReply = (): ReplyState => ({ nudged: false, rewrote: false, pending: undefined, next: undefined })
 
 // 記下主對話一個步驟的回覆。不是目標語言就排一次提醒（每段只提醒一次，之後有一步符合目標語言才重算）：
 // 這步還要呼叫工具，提醒跟著下一個工具結果；沒有工具（最終回答）就跟著使用者的下一則訊息

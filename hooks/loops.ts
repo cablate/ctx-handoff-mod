@@ -119,9 +119,10 @@ export const doneCheckText = (checkFailed = false) =>
     ? `${tag} 你說完成了，但這一輪改檔後的測試或檢查沒有通過。請修好問題並重新跑過測試或檢查，在回覆附上結果；若無法修好或與這次改動無關，請在回覆誠實說明失敗原因，不要直接說完成。收尾時請明確標示四級狀態之一：[已完成且已實測]、[已部署但待正式驗收]、[已修改但未實測（附原因）]、[待你拍板]。`
     : `${tag} 你說完成了，但這一輪改了檔案之後沒有跑任何測試或檢查。請跑和這次改動相關的測試或檢查，在回覆附上跑了什麼、結果如何；沒辦法驗證的，說明哪些沒驗證、為什麼，不要說完成。收尾時請明確標示四級狀態之一：[已完成且已實測]、[已部署但待正式驗收]、[已修改但未實測（附原因）]、[待你拍板]。`
 
-// 回合結束時要不要擋下停止、請模型先驗證。每個回合最多一次；stopHookActive＝這次停止已經被別的 hook 擋過一次
-export function doneCheck(work: Work, message: string | undefined, stopHookActive: boolean): string | undefined {
-  if (work.reminded || stopHookActive) return undefined
+// 回合結束時要不要擋下停止、請模型先驗證。每個回合最多一次（reminded）。不看 stop_hook_active：
+// 別的 Stop hook 先擋下時，接著那次停止就帶著它，看它的話這一輪改檔整回合都沒人檢查
+export function doneCheck(work: Work, message: string | undefined): string | undefined {
+  if (work.reminded) return undefined
   if (work.lastEdit === 0 || (work.lastCheck > work.lastEdit && !work.checkFailed)) return undefined
   if (!claimsDone(message)) return undefined
   work.reminded = true

@@ -86,10 +86,10 @@ test('完成前驗證的提醒：兩種情況都要模型標示四級狀態', ()
 })
 
 test('完成前驗證：改檔後沒驗證或測試失敗才擋、scratchpad 不誤擋、每回合一次', () => {
-  const run = (setup: (w: Work) => void, msg = '完成了', active = false) => {
+  const run = (setup: (w: Work) => void, msg = '完成了') => {
     const w = freshWork()
     setup(w)
-    return { w, reason: doneCheck(w, msg, active) }
+    return { w, reason: doneCheck(w, msg) }
   }
   const edit = (w: Work) => noteCall(w, 'Edit', { file_path: 'a.ts' }, false)
   const test_ = (w: Work) => noteCall(w, 'Bash', { command: 'npm test' }, false)
@@ -106,19 +106,18 @@ test('完成前驗證：改檔後沒驗證或測試失敗才擋、scratchpad 不
   expect(run(w => { edit(w); test_(w); noteCall(w, 'Bash', { command: 'npm run lint' }, true) }).reason).toContain('測試或檢查沒有通過')
   expect(run(w => { edit(w); noteCall(w, 'Bash', { command: 'npm test' }, true) }, '已經改好了，但測試失敗').reason).toBeUndefined()
   expect(run(w => { edit(w); test_(w); edit(w) }).reason).toContain('沒有跑任何測試或檢查')
-  // 沒說完成、別的 hook 已擋過：不擋
+  // 沒說完成：不擋
   expect(run(edit, '我改了 a.ts，接下來請你看看').reason).toBeUndefined()
-  expect(run(edit, '完成了', true).reason).toBeUndefined()
   // 同一回合第二次不擋
   const w = freshWork()
   edit(w)
-  expect(doneCheck(w, '完成了', false)).toBeDefined()
-  expect(doneCheck(w, '完成了', false)).toBeUndefined()
+  expect(doneCheck(w, '完成了')).toBeDefined()
+  expect(doneCheck(w, '完成了')).toBeUndefined()
   // 其他寫檔工具
   for (const tool of ['Write', 'NotebookEdit', 'MultiEdit']) {
     const x = freshWork()
     noteCall(x, tool, { file_path: 'a.py', notebook_path: 'a.ipynb' }, false)
-    expect(doneCheck(x, 'fixed it', false)).toBeDefined()
+    expect(doneCheck(x, 'fixed it')).toBeDefined()
   }
 })
 
