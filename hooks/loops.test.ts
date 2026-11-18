@@ -264,6 +264,17 @@ test('完成前驗證：使用者的新訊息、被中斷的回合都重新算�
   expect((await stop($, claim)).block).toBeUndefined()
 })
 
+// 與回覆語言同一個漏洞（2026-11-19 一併修）：別的 Stop hook 先擋下，接著那次停止帶 stop_hook_active，原本整回合不檢查
+test('完成前驗證：別的 Stop hook 先擋下，接著的停止（stop_hook_active）仍檢查一次，擋過就不再擋', async ($, on) => {
+  world(on, 1000)
+  await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' })
+  ctl.stopBlock = '別的 hook 的理由'
+  expect((await stop($, claim)).block).toBe('別的 hook 的理由')
+  ctl.stopBlock = undefined
+  expect((await stop($, { ...claim, stop_hook_active: true })).block).toContain('[ctx-handoff]')
+  expect((await stop($, { ...claim, stop_hook_active: true })).block).toBeUndefined()
+})
+
 test('完成前驗證：別的 Stop hook 已經要求繼續時不插手；子代理的停止不看', async ($, on) => {
   world(on, 1000)
   await $.tool.call({ tool: 'Edit', file_path: 'a.ts', old_string: 'a', new_string: 'b' })

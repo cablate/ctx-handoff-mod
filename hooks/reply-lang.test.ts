@@ -223,6 +223,21 @@ test('回覆語言：最後的回答是英文，擋下停止請它用繁中重�
   expect(w.contexts[0]).toBeUndefined()
 })
 
+// 2026-11-05～11-18 實機漏判 4 次：別的 Stop hook（背景指令提醒、收尾檢查）先擋下，
+// 接著那次停止帶 stop_hook_active，最後的英文回答整回合沒人檢查，使用者只好自己說「講中文」
+test('回覆語言：別的 Stop hook 先擋下，接著的停止（stop_hook_active）最後的回答是英文，仍擋下請它重寫一次', async ($, on) => {
+  world(on, 1000)
+  ctl.stopBlock = '別的 hook 的理由'
+  expect((await stop($, { last_assistant_message: EN })).block).toBe('別的 hook 的理由')
+  ctl.stopBlock = undefined
+  expect((await stop($, { last_assistant_message: EN, stop_hook_active: true })).block).toContain('重寫')
+  // 重寫過一次，同一回合不再擋，不循環
+  expect((await stop($, { last_assistant_message: EN, stop_hook_active: true })).block).toBeUndefined()
+  // 下一則人類訊息開新的一回合，又是英文就再擋一次
+  await say($, '好，繼續')
+  expect((await stop($, { last_assistant_message: EN })).block).toContain('重寫')
+})
+
 test('回覆語言：最後的回答是繁中、夾英文術語、很短，或設 off，都不擋', async ($, on) => {
   world(on, 1000)
   expect((await stop($, { last_assistant_message: TW })).block).toBeUndefined()
